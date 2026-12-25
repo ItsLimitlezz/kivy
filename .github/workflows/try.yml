@@ -1,38 +1,33 @@
-name: try
+name: frames
 on: push
 permissions: {contents: read}
 jobs:
-  webp:
+  frames:
     strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel]}}
     runs-on: ${{ matrix.os }}
-    env: {PYTHONUTF8: "1"}
+    env: {PYTHONUTF8: "1", KIVY_GL_BACKEND: mock}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.13"}
       - name: The newest nightly
         run: |
-          python -m venv n; n/bin/pip install -q "kivy[base]" --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
-          n/bin/python -c "import kivy; from kivy import _version as v; print('RESULT', {k: x for k, x in vars(v).items() if isinstance(x, str) and k[:2] == '__'[:2]})" 2>&1 | grep RESULT | cut -c1-600
-      - name: A GIF in an app, nightly
-        if: always()
-        timeout-minutes: 2
-        env: {KIVY_GL_BACKEND: mock}
-        run: n/bin/python gif_run.py -- 2>&1
-      - name: A GIF in an app, Kivy 2.3.1
-        if: always()
-        timeout-minutes: 3
-        env: {KIVY_GL_BACKEND: mock}
+          python -m venv n; n/bin/pip install -q "kivy[base]" cython setuptools --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
+          n/bin/python mkanim.py; sw_vers
+      - name: The loader as it is
+        run: n/bin/python frames.py old || echo "exit code $?"
+      - name: Build the new one
         run: |
-          python -m venv o; o/bin/pip install -q "kivy[base]==2.3.1" 2>&1 | grep -v notice || true
-          o/bin/python gif_run.py -- 2>&1
-      - name: The loaders
-        if: always()
-        env: {KIVY_GL_BACKEND: mock}
-        run: n/bin/python probe.py
-      - name: The warning, with the image folder of our branch
-        if: always()
-        env: {KIVY_GL_BACKEND: mock}
+          cd new; ../n/bin/python setup.py build_ext --inplace 2>&1 | grep -v "warning:\|note:\|^ " | tail -15; ls -la *.so
+          S=$(../n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); ls "$S"/kivy/core/image/*.so; cp img_imageio*.so "$S/kivy/core/image/"
+      - name: The new loader
         run: |
-          S=$(n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); cp over/*.py "$S/kivy/core/image/"
-          n/bin/python warn.py || KIVY_NO_CONSOLELOG= n/bin/python warn.py
+          n/bin/python frames.py new || echo "exit code $?"
+          n/bin/python - <<'E'
+          import json
+          a, b = json.load(open('old.json')), json.load(open('new.json'))
+          for k in a: print('SAME' if a[k] == b[k] else f'CHANGED {len(a[k])} -> {len(b[k])} frames, first frame ' + ('same' if a[k][0] == b[k][0] else 'different'), k)
+          E
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "frames-${{ matrix.os }}", path: "*.json"}
