@@ -3,7 +3,7 @@ on: push
 permissions: {contents: read}
 jobs:
   gif:
-    strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel, windows-latest, ubuntu-24.04]}}
     runs-on: ${{ matrix.os }}
     defaults: {run: {shell: bash}}
     env: {KIVY_GL_BACKEND: mock, PYTHONUTF8: "1"}
@@ -13,10 +13,10 @@ jobs:
         with: {python-version: "3.13"}
       - name: The newest nightly
         run: |
-          python -m venv n && n/bin/pip install -q "kivy[base]" --pre --extra-index-url https://kivy.org/downloads/simple/
+          python -m venv n; [ -d n/bin ] || ln -s Scripts n/bin; n/bin/pip install -q "kivy[base]" --pre --extra-index-url https://kivy.org/downloads/simple/
           n/bin/python probe.py
       - name: Kivy 2.3.1
         if: always()
         run: |
-          python -m venv o && o/bin/pip install -q "kivy[base]==2.3.1"
+          python -m venv o; [ -d o/bin ] || ln -s Scripts o/bin; o/bin/pip install -q "kivy[base]==2.3.1"
           o/bin/python probe.py
