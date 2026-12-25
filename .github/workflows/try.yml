@@ -17,6 +17,6 @@ jobs:
       - name: Before and after
         run: |
           D=$(python -c "import importlib.util as u,os;print(os.path.dirname(u.find_spec('kivy').origin).replace(os.sep,'/'))")
-          cp before.py "$D/core/image/__init__.py"; python probe.py before
-          cp after.py "$D/core/image/__init__.py"; python probe.py after
+          python probe.py before
+          patch "$D/core/image/__init__.py" fix.diff; python probe.py after
           mkdir -p t && cp test_image.py t/ && cd t && python -m pytest -q test_image.py -k Webp 2>&1 | tail -4
