@@ -1,0 +1,22 @@
+name: try
+on: push
+permissions: {contents: read}
+jobs:
+  gif:
+    strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel]}}
+    runs-on: ${{ matrix.os }}
+    defaults: {run: {shell: bash}}
+    env: {KIVY_GL_BACKEND: mock, PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - name: The newest nightly
+        run: |
+          python -m venv n && n/bin/pip install -q "kivy[base]" --pre --extra-index-url https://kivy.org/downloads/simple/
+          n/bin/python probe.py
+      - name: Kivy 2.3.1
+        if: always()
+        run: |
+          python -m venv o && o/bin/pip install -q "kivy[base]==2.3.1"
+          o/bin/python probe.py
