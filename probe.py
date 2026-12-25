@@ -1,5 +1,5 @@
 import io, os, sys
-os.environ["KIVY_NO_ARGS"] = "1"; os.environ["KIVY_NO_CONSOLELOG"] = "1"
+os.environ["KIVY_NO_ARGS"] = "1"
 from PIL import Image as P
 from kivy.core.image import ImageLoader
 c = [(255, 0, 0), (0, 255, 0), (0, 0, 255)]
