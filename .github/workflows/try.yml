@@ -18,5 +18,5 @@ jobs:
         run: |
           D=$(python -c "import importlib.util as u,os;print(os.path.dirname(u.find_spec('kivy').origin).replace(os.sep,'/'))")
           python probe.py before
-          patch "$D/core/image/__init__.py" fix.diff; python probe.py after
+          diff "$D/core/image/__init__.py" mac-before.py && echo "RESULT same file as in the repository"; cp mac-after.py "$D/core/image/__init__.py"; python probe.py after
           mkdir -p t && cp test_image.py t/ && cd t && python -m pytest -q test_image.py -k Webp 2>&1 | tail -4
