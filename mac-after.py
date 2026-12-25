@@ -570,15 +570,6 @@ class ImageLoaderBase(object):
         return self._nocache
 
 
-<<<<<<< trial/kivy/mac-after.py
-=======
-def _is_ignored_zip_entry(zfilename):
-    if zfilename.endswith('/') or zfilename.startswith('__MACOSX/'):
-        return True
-    name = zfilename.rsplit('/', 1)[-1]
-    return not name or name.startswith('.')
-
-
 def _is_animated_webp(source):
     # `source` is a filename or a seekable stream, whose position is kept.
     # The animation flag is in the VP8X chunk, always the first one:
@@ -597,118 +588,6 @@ def _is_animated_webp(source):
             header[8:16] == b'WEBPVP8X' and bool(header[20] & 0x02))
 
 
-def _copy_imagedata(src):
-    w, h, data, rowlength = src.mipmaps[0]
-    copy = ImageData(
-        w, h, src.fmt, data,
-        source=src.source,
-        flip_vertical=src.flip_vertical,
-        source_image=src.source_image,
-        rowlength=rowlength,
-    )
-    for level, (mw, mh, mdata, mrowlen) in src.mipmaps.items():
-        if level != 0:
-            copy.add_mipmap(level, mw, mh, mdata, mrowlen)
-    return copy
-
-
-def _decode_zip_entry(zfile, zfilename, archive_name, image_provider=None,
-                      raise_value_error=True, **kwargs):
-    try:
-        tmpfile = BytesIO(zfile.read(zfilename))
-        ext = zfilename.split('.')[-1].lower()
-        im = ImageLoader._load_single(
-            zfilename, ext,
-            image_provider=image_provider,
-            rawdata=tmpfile,
-            inline=True,
-            require_memory=True,
-            **kwargs
-        )
-        if im is not None:
-            return im
-    except ValueError:
-        if raise_value_error:
-            raise
-    except Exception:
-        pass
-    Logger.warning('Image: Unable to load image'
-                   '<%s> in zip <%s> trying to continue...'
-                   % (zfilename, archive_name))
-    return None
-
-
-class _LazyZipTextures(Sequence):
-    '''Sequence of textures loaded lazily from a zip archive.'''
-
-    def __init__(self, loader, zfile, frame_names, image_provider=None,
-                 load_kwargs=None):
-        self._loader = loader
-        self._zip = zfile
-        self._frame_names = frame_names
-        self._image_provider = image_provider
-        self._load_kwargs = load_kwargs or {}
-        self._textures = [None] * len(frame_names)
-        if len(frame_names) <= 1 and self._zip is not None:
-            self._zip.close()
-            self._zip = None
-
-    def __len__(self):
-        return len(self._frame_names)
-
-    def _load_imagedata(self, idx):
-        if idx == 0:
-            return self._loader._data[0]
-        if self._zip is None:
-            return None
-        zfilename = self._frame_names[idx]
-        im = _decode_zip_entry(
-            self._zip, zfilename, self._loader.filename,
-            image_provider=self._image_provider,
-            raise_value_error=False,
-            **self._load_kwargs
-        )
-        if im is not None:
-            if self._loader.keep_data:
-                self._loader._data[idx] = im._data[0]
-            return im._data[0]
-        return None
-
-    def __getitem__(self, index):
-        if isinstance(index, slice):
-            return [self[i] for i in range(*index.indices(len(self)))]
-        if index < 0:
-            index += len(self._frame_names)
-        if index < 0 or index >= len(self._frame_names):
-            raise IndexError('texture index out of range')
-
-        if self._textures[index] is not None:
-            return self._textures[index]
-
-        texture = self._loader._get_texture(
-            index, partial(self._load_imagedata, index))
-        if texture is None:
-            texture = self[index - 1]
-        elif (self._loader.keep_data and
-                self._loader._data[index] is None):
-            self._load_imagedata(index)
-        self._textures[index] = texture
-
-        if (self._zip is not None and
-                all(t is not None for t in self._textures[1:])):
-            self._zip.close()
-            self._zip = None
-
-        return texture
-
-    def __del__(self):
-        z = getattr(self, '_zip', None)
-        if z is not None:
-            z.close()
-            self._zip = None
-
-
->>>>>>> trial/kivy/_new.py
 class ImageLoader(object):
     loaders = []
     loaders_by_name = {}
@@ -826,9 +705,7 @@ class ImageLoader(object):
         def fallback_load():
             """Load using default priority order."""
             loaders = ImageLoader.loaders
-            # SDL3 only returns the first frame of an animated webp, so let
-            # Pillow, if available, try it before the other loaders.
-            if ext == 'webp' and (not inline or start is not None):
+            if ext == 'webp' and (not inline or rawdata is not None):
                 if _is_animated_webp(rawdata if inline else filename):
                     loaders = sorted(
                         loaders, key=lambda x: x._provider_name != 'pil')
