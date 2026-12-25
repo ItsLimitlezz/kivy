@@ -1,0 +1,22 @@
+name: try
+on: push
+permissions: {contents: read}
+jobs:
+  webp:
+    strategy: {fail-fast: false, matrix: {os: [ubuntu-latest, macos-latest, windows-latest]}}
+    runs-on: ${{ matrix.os }}
+    defaults: {run: {shell: bash}}
+    env: {KIVY_GL_BACKEND: mock, PYTHONUTF8: "1"}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: {python-version: "3.13"}
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -yq libwebp7 libwebpdemux2 | tail -1
+      - run: pip install -q pytest && pip install -q "kivy[base]" --pre --extra-index-url https://kivy.org/downloads/simple/ && pip list 2>/dev/null | grep -i -E "kivy|pillow"
+      - name: Before and after
+        run: |
+          D=$(python -c "import importlib.util as u,os;print(os.path.dirname(u.find_spec('kivy').origin).replace(os.sep,'/'))")
+          cp before.py "$D/core/image/__init__.py"; python probe.py before
+          cp after.py "$D/core/image/__init__.py"; python probe.py after
+          mkdir -p t && cp test_image.py t/ && cd t && python -m pytest -q test_image.py -k Webp 2>&1 | tail -4
