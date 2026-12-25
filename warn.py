@@ -1,6 +1,6 @@
 # does Kivy say how to play an animated webp when only its first frame was loaded?
 import io, logging, os, platform
-os.environ['KIVY_NO_ARGS'] = '1'; os.environ['KIVY_NO_CONSOLELOG'] = '1'
+os.environ['KIVY_NO_ARGS'] = '1'; os.environ.setdefault('KIVY_LOG_MODE', 'PYTHON')
 import kivy
 from kivy.logger import Logger
 from PIL import Image as P

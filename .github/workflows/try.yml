@@ -14,10 +14,18 @@ jobs:
         run: |
           python -m venv n; n/bin/pip install -q "kivy[base]" --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
           n/bin/python -c "import kivy; from kivy import _version as v; print('RESULT', {k: x for k, x in vars(v).items() if isinstance(x, str) and k[:2] == '__'[:2]})" 2>&1 | grep RESULT | cut -c1-600
-      - name: A GIF in an app
+      - name: A GIF in an app, nightly
         if: always()
         timeout-minutes: 2
+        env: {KIVY_GL_BACKEND: mock}
         run: n/bin/python gif_run.py -- 2>&1
+      - name: A GIF in an app, Kivy 2.3.1
+        if: always()
+        timeout-minutes: 3
+        env: {KIVY_GL_BACKEND: mock}
+        run: |
+          python -m venv o; o/bin/pip install -q "kivy[base]==2.3.1" 2>&1 | grep -v notice || true
+          o/bin/python gif_run.py -- 2>&1
       - name: The loaders
         if: always()
         env: {KIVY_GL_BACKEND: mock}
@@ -27,4 +35,4 @@ jobs:
         env: {KIVY_GL_BACKEND: mock}
         run: |
           S=$(n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); cp over/*.py "$S/kivy/core/image/"
-          n/bin/python warn.py
+          n/bin/python warn.py || KIVY_NO_CONSOLELOG= n/bin/python warn.py
