@@ -396,6 +396,32 @@ class TestProviderExtensionSupport:
                 )
 
 
+class TestTransparentColor:
+    """Images whose transparency is a color, not an alpha channel."""
+
+    @pytest.mark.parametrize("name", ["imageio", "sdl3", "pil"])
+    def test_palette_png(self, name, tmp_path):
+        """The transparent color of a palette is loaded as transparent."""
+        from kivy.core.image import ImageLoader
+
+        PILImage = pytest.importorskip("PIL.Image")
+        loader = ImageLoader.loaders_by_name.get(name)
+        if loader is None:
+            pytest.skip(f"{name} is not available")
+
+        # Two pixels: the first is transparent, the second is green
+        image = PILImage.new("P", (2, 1))
+        image.putpalette([255, 0, 0, 0, 200, 0])
+        image.putpixel((1, 0), 1)
+        path = str(tmp_path / "image.png")
+        image.save(path, transparency=0)
+
+        data = loader(path)._data[0]
+        assert data.fmt in ("rgba", "bgra")
+        assert data.data[3] == 0
+        assert data.data[4:8] == bytes([0, 200, 0, 255])
+
+
 class TestCoreImageProviderProperty:
     """Tests for provider-related properties on CoreImage instances."""
 

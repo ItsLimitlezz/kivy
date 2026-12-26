@@ -357,6 +357,11 @@ class WindowOpacityTest(GraphicUnitTest):
         self.Window.opacity = self.get_new_opacity_value()
         return not LoggerHistory.history
 
+    def test_window_opacity_property_matches_window(self):
+        self.Window.opacity = self.get_new_opacity_value()
+        self.assertAlmostEqual(
+            self.Window.opacity, self.Window._get_window_opacity(), places=2)
+
     def test_window_opacity_property(self):
         if self.check_opacity_support():
             opacity = self.get_new_opacity_value()

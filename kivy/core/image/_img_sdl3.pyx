@@ -153,7 +153,7 @@ cdef load_from_surface(SDL_Surface *image):
         fmt = 'bgra'
 
     # Alpha mask or colorkey must be converted to rgba
-    elif sfc_fmt_details.Amask or SDL_GetSurfaceColorKey(image, NULL) == 0:
+    elif sfc_fmt_details.Amask or SDL_GetSurfaceColorKey(image, NULL):
         fmt = 'rgba'
         target_fmt = want_rgba
 
