@@ -14,20 +14,20 @@ jobs:
         run: |
           python -m venv n; n/bin/pip install -q "kivy[base]" cython setuptools --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
           n/bin/python mkanim.py; sw_vers
-      - name: The loader as it is
-        run: n/bin/python frames.py old || echo "exit code $?"
+      - name: Types
+        run: |
+          clang++ -ObjC++ -o info new/info.mm -framework Foundation -framework ImageIO -framework CoreGraphics 2>&1 | grep error; ./info pics/* 2>&1 | cut -c1-900
+      - name: The loader as it is, with bad data
+        run: for w in bad-text bad-cut bad-cutgif bad-empty; do n/bin/python more.py old $w || echo "MORE old $w exit code $?"; done
       - name: Build the new one
         run: |
           cd new; ../n/bin/python setup.py build_ext --inplace 2>&1 | grep -v "warning:\|note:\|^ " | tail -15; ls -la *.so
           S=$(../n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); ls "$S"/kivy/core/image/*.so; cp img_imageio*.so "$S/kivy/core/image/"
       - name: The new loader
         run: |
-          n/bin/python frames.py new || echo "exit code $?"
-          n/bin/python - <<'E'
-          import json
-          a, b = json.load(open('old.json')), json.load(open('new.json'))
-          for k in a: print('SAME' if a[k] == b[k] else f'CHANGED {len(a[k])} -> {len(b[k])} frames, first frame ' + ('same' if a[k][0] == b[k][0] else 'different'), k)
-          E
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: {name: "frames-${{ matrix.os }}", path: "*.json"}
+          for w in bad-text bad-cut bad-cutgif bad-empty drawn speed; do n/bin/python more.py new $w || echo "MORE new $w exit code $?"; done
+      - name: The new tests
+        run: |
+          n/bin/pip install -q pytest pytest-timeout 2>&1 | grep -v notice || true
+          S=$(n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); cp new/test_image_provider.py "$S/kivy/tests/test_new.py"
+          cd "$S"; "$OLDPWD/n/bin/python" -m pytest -q -p no:cacheprovider -o addopts= kivy/tests/test_new.py -k ImageIOFrames 2>&1 | tail -15
