@@ -1,8 +1,8 @@
-name: frames
+name: alpha
 on: push
 permissions: {contents: read}
 jobs:
-  frames:
+  alpha:
     strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel]}}
     runs-on: ${{ matrix.os }}
     env: {PYTHONUTF8: "1", KIVY_GL_BACKEND: mock}
@@ -10,25 +10,25 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with: {python-version: "3.13"}
-      - name: The newest nightly
+      - name: The newest nightly and the pictures
         run: |
-          python -m venv n; n/bin/pip install -q "kivy[base]" cython setuptools --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
-          n/bin/python mkanim.py; sw_vers
-      - name: Types
+          python -m venv n; n/bin/pip install -q "kivy[base]" numpy cython setuptools --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
+          n/bin/python alpha/mk.py; n/bin/python alpha/big.py; sw_vers
+          S=$(n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); echo "S=$S" >> "$GITHUB_ENV"
+          tar xzf alpha/suite.tar.gz -C "$S/kivy/tests"; ls "$S/kivy/tests/image-testsuite" | wc -l
+      - name: The loader as it is
         run: |
-          clang++ -ObjC++ -o info new/info.mm -framework Foundation -framework ImageIO -framework CoreGraphics 2>&1 | grep error || true
-          ./info pics/* 2>&1 | cut -c1-900
-      - name: The loader as it is, with bad data
-        run: for w in bad-text bad-cut bad-cutgif bad-empty; do n/bin/python more.py old $w || echo "MORE old $w exit code $?"; done
-      - name: Build the new one
+          n/bin/python alpha/load.py old 2>&1 | grep "LOAD\|SPEED\|rror" || true
+          n/bin/python alpha/suite.py old 2>&1 | grep "SUITE\|rror" || true
+      - name: Saving
         run: |
-          cd new; ../n/bin/python setup.py build_ext --inplace 2>&1 | grep -v "warning:\|note:\|^ " | tail -15; ls -la *.so
-          S=$(../n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); ls "$S"/kivy/core/image/*.so; cp img_imageio*.so "$S/kivy/core/image/"
-      - name: The new loader
+          for k in rgba odd jpg bmp webp tiff rgb; do n/bin/python alpha/save.py $k > s.txt 2>&1 || echo "SAVE $k exit code $?"; grep -a "SAVE\|rror" s.txt | cut -c1-200 || true; done
+      - name: The versions
         run: |
-          for w in bad-text bad-cut bad-cutgif bad-empty drawn speed; do n/bin/python more.py new $w || echo "MORE new $w exit code $?"; done
-      - name: The new tests
-        run: |
-          n/bin/pip install -q pytest pytest-timeout 2>&1 | grep -v notice || true
-          S=$(n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); cp new/test_image_provider.py "$S/kivy/tests/test_new.py"
-          cd "$S"; "$OLDPWD/n/bin/python" -m pytest -q -p no:cacheprovider -o addopts= kivy/tests/test_new.py -k ImageIOFrames 2>&1 | tail -15
+          for v in a b c; do
+            (cd v$v; ../n/bin/python setup.py build_ext --inplace 2>&1 | grep "error" | head -5 || true; cp img_imageio*.so "$S/kivy/core/image/")
+            n/bin/python alpha/load.py $v 2>&1 | grep "LOAD\|SPEED\|rror" || true
+            n/bin/python alpha/suite.py $v 2>&1 | grep "SUITE\|rror" || true
+          done
+      - name: Compare
+        run: n/bin/python alpha/report.py

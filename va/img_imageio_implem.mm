@@ -82,15 +82,3 @@ void KivyImageIOProvider::load_supported_source_extensions()
         }
     }
 }
-
-/*
-* Animated images
-*/
-
-bool kivy_imageio_is_animated(CGImageSourceRef source)
-{
-    NSArray *types = @[
-        @"com.compuserve.gif", @"public.png", @"org.webmproject.webp", @"public.heics"];
-    return CGImageSourceGetCount(source) > 1 &&
-        [types containsObject:(NSString *)CGImageSourceGetType(source)];
-}

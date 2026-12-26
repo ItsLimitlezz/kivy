@@ -1,6 +1,5 @@
 #include <CoreServices/CoreServices.h>
 #include <Foundation/Foundation.h>
-#include <ImageIO/ImageIO.h>
 #include <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 class KivyImageIOProviderSupportedExtensionList {
@@ -23,5 +22,3 @@ class KivyImageIOProvider {
     private:
         void load_supported_source_extensions();
 };
-
-bool kivy_imageio_is_animated(CGImageSourceRef source);
