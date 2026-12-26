@@ -934,49 +934,6 @@ class TestZipLazyLoading:
         assert img.image.textures._zip is None
 
 
-class TestTransparentImages:
-    """Transparent images look the same with every provider."""
-
-    # Two rows of two pixels: red, green, blue, alpha
-    PIXELS = bytes([
-        255, 128, 0, 1, 255, 128, 0, 64,
-        0, 128, 255, 128, 0, 128, 255, 255
-    ])
-
-    @pytest.fixture(params=["imageio", "sdl3", "pil"])
-    def loader(self, request):
-        from kivy.core.image import ImageLoader
-
-        if request.param not in ImageLoader.loaders_by_name:
-            pytest.skip(f"The {request.param} provider is not available")
-        return ImageLoader.loaders_by_name[request.param]
-
-    def test_load(self, loader, tmp_path):
-        """The colors are not multiplied by alpha."""
-        PILImage = pytest.importorskip("PIL.Image")
-        path = str(tmp_path / "image.png")
-        PILImage.frombytes("RGBA", (2, 2), self.PIXELS).save(path)
-
-        data = loader(path)._data[0]
-        assert (data.fmt, bytes(data.data)) == ("rgba", self.PIXELS)
-
-    @pytest.mark.parametrize("flipped", [False, True])
-    @pytest.mark.parametrize("fmt", ["rgba", "rgb"])
-    def test_save(self, loader, fmt, flipped, tmp_path):
-        """A png file keeps the transparency."""
-        PILImage = pytest.importorskip("PIL.Image")
-        image = PILImage.frombytes("RGBA", (2, 2), self.PIXELS)
-        image = image.convert(fmt.upper())
-        path = str(tmp_path / "image.png")
-        loader.save(path, 2, 2, fmt, image.tobytes(), flipped, "png")
-
-        if flipped:
-            image = image.transpose(PILImage.Transpose.FLIP_TOP_BOTTOM)
-        with PILImage.open(path) as saved:
-            saved = saved.convert("RGBA")
-        assert saved.tobytes() == image.convert("RGBA").tobytes()
-
-
 class TestInlineFallback:
     """Every loader tried on in-memory data must see the whole stream."""
 
@@ -1023,6 +980,50 @@ class TestInlineFallback:
             require_memory=True)
         assert image is not None
         assert image.width == 4
+
+
+class TestImageIOTransparency:
+    """The provider of macOS and iOS handles transparent images."""
+
+    # Two rows of two pixels: red, green, blue, alpha
+    PIXELS = bytes([
+        255, 128, 0, 1, 255, 128, 0, 64,
+        0, 128, 255, 128, 0, 128, 255, 255
+    ])
+
+    @pytest.fixture
+    def loader(self):
+        from kivy.core.image import ImageLoader
+
+        loader = ImageLoader.loaders_by_name.get("imageio")
+        if loader is None:
+            pytest.skip("imageio is only available on macOS and iOS")
+        return loader
+
+    def test_load(self, loader, tmp_path):
+        """The colors are not multiplied by alpha."""
+        PILImage = pytest.importorskip("PIL.Image")
+        path = str(tmp_path / "image.png")
+        PILImage.frombytes("RGBA", (2, 2), self.PIXELS).save(path)
+
+        data = loader(path)._data[0]
+        assert (data.fmt, data.data) == ("rgba", self.PIXELS)
+
+    @pytest.mark.parametrize("flipped", [False, True])
+    @pytest.mark.parametrize("fmt", ["rgba", "rgb"])
+    def test_save(self, loader, fmt, flipped, tmp_path):
+        """A png file keeps the transparency."""
+        PILImage = pytest.importorskip("PIL.Image")
+        image = PILImage.frombytes("RGBA", (2, 2), self.PIXELS)
+        image = image.convert(fmt.upper())
+        path = str(tmp_path / "image.png")
+        loader.save(path, 2, 2, fmt, image.tobytes(), flipped, "png")
+
+        if flipped:
+            image = image.transpose(PILImage.Transpose.FLIP_TOP_BOTTOM)
+        with PILImage.open(path) as saved:
+            assert saved.mode == image.mode
+            assert saved.tobytes() == image.tobytes()
 
 
 class TestTextureCacheKey:

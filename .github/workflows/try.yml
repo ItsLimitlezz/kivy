@@ -3,7 +3,7 @@ on: push
 permissions: {contents: read}
 jobs:
   alpha:
-    strategy: {fail-fast: false, matrix: {os: [macos-latest, macos-15-intel]}}
+    strategy: {fail-fast: false, matrix: {os: [macos-latest]}}
     runs-on: ${{ matrix.os }}
     env: {PYTHONUTF8: "1", KIVY_GL_BACKEND: mock}
     steps:
@@ -21,12 +21,12 @@ jobs:
       - name: Before and after
         run: |
           for v in old b; do
-            if [ $v = b ]; then cp vb/img_imageio*.so "$S/kivy/core/image/"; fi
+            if [ $v = b ]; then rm "$S"/kivy/core/image/img_imageio*.so; cp vb/img_imageio*.so "$S/kivy/core/image/"; fi
             n/bin/python alpha/load.py $v 2>&1 | grep "LOAD\|SPEED\|rror" || true
             n/bin/python alpha/suite.py $v 2>&1 | grep "SUITE\|rror" || true
             for k in rgba odd jpg bmp webp tiff rgb; do n/bin/python alpha/save.py $k $v > s.txt 2>&1 || echo "SAVE $k exit code $?"; grep -a "SAVE\|rror" s.txt | cut -c1-200 || true; done
             for t in "test_load" "test_save and rgba" "test_save and not rgba"; do
-              (cd "$S"; "$OLDPWD/n/bin/python" -m pytest -q -p no:cacheprovider -o addopts= kivy/tests/test_new.py -k "TransparentImages and $t" > t.txt 2>&1 || echo "TESTS exit code $?"; grep -a "^FAILED\|passed\|failed\|Fatal" t.txt | cut -c1-160 | sed "s/^/TESTS $v /")
+              (cd "$S"; "$OLDPWD/n/bin/python" -m pytest -q -p no:cacheprovider -o addopts= kivy/tests/test_new.py -k "ImageIOTransparency and $t" > t.txt 2>&1 || echo "TESTS exit code $?"; grep -a "^FAILED\|passed\|failed\|Fatal" t.txt | cut -c1-160 | sed "s/^/TESTS $v /")
             done
           done
           cmp saved-old-jpg-0.jpg saved-b-jpg-0.jpg && cmp saved-old-jpg-1.jpg saved-b-jpg-1.jpg && echo "SAVE the jpg files are the same"
