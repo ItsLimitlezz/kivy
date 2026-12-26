@@ -12,23 +12,23 @@ jobs:
         with: {python-version: "3.13"}
       - name: The newest nightly and the pictures
         run: |
-          python -m venv n; n/bin/pip install -q "kivy[base]" numpy cython setuptools --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
+          python -m venv n; n/bin/pip install -q "kivy[base]" numpy cython setuptools pytest pytest-timeout --pre --extra-index-url https://kivy.org/downloads/simple/ 2>&1 | grep -v notice || true
           n/bin/python alpha/mk.py; n/bin/python alpha/big.py; sw_vers
           S=$(n/bin/python -c "import sysconfig; print(sysconfig.get_path('purelib'))"); echo "S=$S" >> "$GITHUB_ENV"
-          tar xzf alpha/suite.tar.gz -C "$S/kivy/tests"; ls "$S/kivy/tests/image-testsuite" | wc -l
-      - name: The loader as it is
+          tar xzf alpha/suite.tar.gz -C "$S/kivy/tests"; cp vb/test_image_provider.py "$S/kivy/tests/test_new.py"
+          (cd vb; ../n/bin/python setup.py build_ext --inplace 2>&1 | grep "error" | head -5 || true; ls *.so)
+          mkdir keep; cp "$S"/kivy/core/image/img_imageio*.so keep/
+      - name: Before and after
         run: |
-          n/bin/python alpha/load.py old 2>&1 | grep "LOAD\|SPEED\|rror" || true
-          n/bin/python alpha/suite.py old 2>&1 | grep "SUITE\|rror" || true
-      - name: Saving
-        run: |
-          for k in rgba odd jpg bmp webp tiff rgb; do n/bin/python alpha/save.py $k > s.txt 2>&1 || echo "SAVE $k exit code $?"; grep -a "SAVE\|rror" s.txt | cut -c1-200 || true; done
-      - name: The versions
-        run: |
-          for v in a b c; do
-            (cd v$v; ../n/bin/python setup.py build_ext --inplace 2>&1 | grep "error" | head -5 || true; cp img_imageio*.so "$S/kivy/core/image/")
+          for v in old b; do
+            if [ $v = b ]; then cp vb/img_imageio*.so "$S/kivy/core/image/"; fi
             n/bin/python alpha/load.py $v 2>&1 | grep "LOAD\|SPEED\|rror" || true
             n/bin/python alpha/suite.py $v 2>&1 | grep "SUITE\|rror" || true
+            for k in rgba odd jpg bmp webp tiff rgb; do n/bin/python alpha/save.py $k $v > s.txt 2>&1 || echo "SAVE $k exit code $?"; grep -a "SAVE\|rror" s.txt | cut -c1-200 || true; done
+            for t in "test_load" "test_save and rgba" "test_save and not rgba"; do
+              (cd "$S"; "$OLDPWD/n/bin/python" -m pytest -q -p no:cacheprovider -o addopts= kivy/tests/test_new.py -k "TransparentImages and $t" > t.txt 2>&1 || echo "TESTS exit code $?"; grep -a "^FAILED\|passed\|failed\|Fatal" t.txt | cut -c1-160 | sed "s/^/TESTS $v /")
+            done
           done
+          cmp saved-old-jpg-0.jpg saved-b-jpg-0.jpg && cmp saved-old-jpg-1.jpg saved-b-jpg-1.jpg && echo "SAVE the jpg files are the same"
       - name: Compare
         run: n/bin/python alpha/report.py
