@@ -16,7 +16,8 @@ jobs:
           n/bin/python mkanim.py; sw_vers
       - name: Types
         run: |
-          clang++ -ObjC++ -o info new/info.mm -framework Foundation -framework ImageIO -framework CoreGraphics 2>&1 | grep error; ./info pics/* 2>&1 | cut -c1-900
+          clang++ -ObjC++ -o info new/info.mm -framework Foundation -framework ImageIO -framework CoreGraphics 2>&1 | grep error || true
+          ./info pics/* 2>&1 | cut -c1-900
       - name: The loader as it is, with bad data
         run: for w in bad-text bad-cut bad-cutgif bad-empty; do n/bin/python more.py old $w || echo "MORE old $w exit code $?"; done
       - name: Build the new one
