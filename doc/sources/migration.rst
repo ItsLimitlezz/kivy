@@ -1523,6 +1523,24 @@ package installed with Kivy on macOS and iOS.
 Apps that installed pyobjus or PyObjC only for Kivy can remove them. Apps
 that use them directly can keep them; they don't conflict with rubicon-objc.
 
+*Transparent images*
+
+**Behavior Changes**
+
+- ``imageio``, the first image provider on macOS and iOS, loads the colors of
+  a transparent image as they are in the file, like the other providers. In
+  Kivy 2.x.x they were multiplied by alpha, so semi-transparent pixels were
+  drawn too dark.
+- Images saved as ``png`` keep their transparency, for example with
+  :meth:`~kivy.uix.widget.Widget.export_to_png`. In Kivy 2.x.x these files
+  had no alpha channel on macOS and iOS.
+
+**Migration Impact**
+
+Most apps need no changes. Apps that corrected the dark colors on macOS and
+iOS themselves, for example with
+``glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)``, can remove that.
+
 Graphics
 
 *Chained Matrix transformations apply in call order*
